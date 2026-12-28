@@ -1,0 +1,8 @@
+/bin/
+.idea/
+.env
+.env.*
+mise.local.toml
+.mise.local.toml
+mise.*.local.toml
+.mise.*.local.toml
