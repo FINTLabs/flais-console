@@ -59,9 +59,9 @@ func TestReconciliation(t *testing.T) {
 	w.Directory = source(func(context.Context) (Snapshot, error) { return snap, nil })
 	other := w
 	other.Tenant = id(11)
-	other.sync(ctx)
+	other.SyncOnce(ctx)
 	log.Reset()
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	user := func(tenant, key uuid.UUID) usersql.User {
 		t.Helper()
 		u, err := users.GetUserByEntraIdentity(ctx, usersql.GetUserByEntraIdentityParams{TenantID: tenant, ObjectID: key})
@@ -90,7 +90,7 @@ func TestReconciliation(t *testing.T) {
 		t.Fatal(log.String())
 	}
 	log.Reset()
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	if !strings.Contains(log.String(), `"changed":0`) {
 		t.Fatal("unchanged profile counted as changed")
 	}
@@ -99,14 +99,14 @@ func TestReconciliation(t *testing.T) {
 		t.Fatal("repeat changed profile")
 	}
 	clear(snap.Administrators)
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	if got := user(w.Tenant, a); got.IsAdmin {
 		t.Fatal("demotion")
 	}
 	name := "renamed"
 	snap.Developers[a] = Profile{Enabled: true, Name: &name}
 	snap.Developers[b] = Profile{}
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	if got := user(w.Tenant, a); got.DisplayName == nil || *got.DisplayName != name || got.Email != nil || got.UpdatedAt == repeat.UpdatedAt {
 		t.Fatal("profile update")
 	}
@@ -115,13 +115,13 @@ func TestReconciliation(t *testing.T) {
 		t.Fatal("disabled")
 	}
 	snap.Administrators[a] = true
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	before := user(w.Tenant, a)
 	last := state()
 	original := w.Directory
 	empty := Snapshot{map[uuid.UUID]Profile{}, map[uuid.UUID]bool{}}
 	w.Directory = source(func(context.Context) (Snapshot, error) { return empty, errors.New("private directory data") })
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	if state() != last || !reflect.DeepEqual(user(w.Tenant, a), before) || strings.Contains(log.String(), "private") {
 		t.Fatal("partial snapshot")
 	}
@@ -133,7 +133,7 @@ func TestReconciliation(t *testing.T) {
 		}
 		return snap, nil
 	})
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	if calls != 2 || state() != last || !reflect.DeepEqual(user(w.Tenant, a), before) {
 		t.Fatal("inconsistent empty")
 	}
@@ -146,25 +146,25 @@ func TestReconciliation(t *testing.T) {
 	exec(failSyncSQL)
 	w.Directory = original
 	snap.Developers = map[uuid.UUID]Profile{b: enabled}
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	if state() != last || !reflect.DeepEqual(user(w.Tenant, a), before) {
 		t.Fatal("rollback failed")
 	}
 	assertDeleted(b)
 	exec(restoreSyncSQL)
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	assertDeleted(a)
 	if user(w.Tenant, b).IsAdmin {
 		t.Fatal("unexpected admin")
 	}
 	snap = empty
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	assertDeleted(b)
 	if !strings.Contains(log.String(), "confirmed empty") {
 		t.Fatal("empty confirmation")
 	}
 	snap.Developers[a] = enabled
-	w.sync(ctx)
+	w.SyncOnce(ctx)
 	if got := user(w.Tenant, a); got.IsAdmin || got.ID == first.ID || got.DisplayName != nil {
 		t.Fatal("expected a new developer account")
 	}
@@ -197,7 +197,7 @@ func TestReplicas(t *testing.T) {
 		return Snapshot{map[uuid.UUID]Profile{}, map[uuid.UUID]bool{}}, nil
 	})
 	second.Interval = time.Hour
-	second.sync(t.Context())
+	second.SyncOnce(t.Context())
 	if calls != 0 {
 		t.Fatal("contending replica fetched")
 	}
@@ -207,13 +207,13 @@ func TestReplicas(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("shutdown")
 	}
-	second.sync(t.Context())
+	second.SyncOnce(t.Context())
 	if calls != 1 {
 		t.Fatal("lock not released")
 	}
 	first.Interval = time.Hour
 	first.Directory = second.Directory
-	first.sync(t.Context())
+	first.SyncOnce(t.Context())
 	if calls != 1 {
 		t.Fatal("fresh run repeated")
 	}

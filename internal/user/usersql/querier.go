@@ -6,9 +6,13 @@ package usersql
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 type Querier interface {
+	Get(ctx context.Context, id uuid.UUID) (User, error)
+	GetByEmail(ctx context.Context, email string) ([]User, error)
 	GetUserByEntraIdentity(ctx context.Context, arg GetUserByEntraIdentityParams) (User, error)
 	UpsertUser(ctx context.Context, arg UpsertUserParams) (User, error)
 }

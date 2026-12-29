@@ -43,7 +43,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close)
 	rec := httptest.NewRecorder()
-	handler := httpserver.NewHandler(pool.Ping)
+	handler := httpserver.NewHandler(pool.Ping, nil)
 	handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), "GET", "/readyz", nil))
 	if rec.Code != 200 {
 		t.Fatalf("readiness returned %d, want 200", rec.Code)

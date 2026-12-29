@@ -11,3 +11,12 @@ RETURNING *;
 -- name: GetUserByEntraIdentity :one
 SELECT * FROM public.users
 WHERE tenant_id = $1 AND object_id = $2;
+
+-- name: Get :one
+SELECT * FROM public.users
+WHERE id = $1;
+
+-- name: GetByEmail :many
+SELECT * FROM public.users
+WHERE lower(email) = lower(@email)
+LIMIT 2;

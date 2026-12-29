@@ -1,8 +1,8 @@
 # FLAIS Console
 
 FLAIS Console is a Go service for managing teams and deployment permissions.
-It currently provides health and readiness probes and optional Entra user
-synchronization into PostgreSQL. Sign-in and team management are still in development.
+It currently provides public probes, optional Entra user synchronization and
+[OIDC sign-in](DEVELOPMENT.md#browser-sign-in) with embedded Cedar policies.
 
 ## Run locally
 
@@ -37,7 +37,7 @@ subject `system:serviceaccount:<namespace>:<service-account>` and audience
 `api://AzureADTokenExchange`. Annotate the account with
 `azure.workload.identity/client-id` and label the pod
 `azure.workload.identity/use: "true"` for token projection. Keep deployment
-and future web sign-in identities separate. Supply the following environment
+and web sign-in identities separate. Supply the following environment
 values, including those injected by the workload identity webhook.
 
 ```dotenv
@@ -70,7 +70,8 @@ SELECT tenant_id, count(*) AS developers,
 FROM public.users GROUP BY tenant_id;
 ```
 
-Readiness checks PostgreSQL connectivity only. Monitor snapshot age separately. Failed
+Browser sign-in also requires migration 00004. Readiness checks PostgreSQL
+connectivity. Monitor snapshot age separately. Failed
 runs preserve the last snapshot. On an empty group or large drop alert, check
 group IDs, assignments and consent. Correct the source and verify the next
 successful run restores access. Local checks use fake Graph responses and

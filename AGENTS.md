@@ -7,14 +7,23 @@ Put contributor workflows, configuration and troubleshooting in `DEVELOPMENT.md`
 ## Structure
 
 - `cmd/flais-console/` handles configuration, logging, startup and shutdown.
-- `internal/httpserver/` contains HTTP handlers and their tests.
+- `internal/httpserver/` contains console HTTP handlers, public probes and their tests.
 - `internal/database/` configures pgxpool.
 - `internal/database/migrations/` is the shared schema for Goose and sqlc.
 - Each feature owns its SQL. Put named queries in
   `internal/<feature>/queries/` and configure `sqlc.yaml` to generate
   `internal/<feature>/<feature>sql/`. Use generated methods directly.
   Keep test-only SQL in the relevant package's `testdata/` directory.
-- `internal/user/` owns user lookups and profile updates.
+- `internal/auth/` follows nais/api (`internal/auth` there). `authn/` owns
+  the OIDC login, callback and logout handlers and the cookies.
+  `middleware/` attaches the actor (`Oauth2Authentication`) and requires
+  one (`RequireAuthenticatedUser`). `authz/` owns the actor types and the
+  Cedar authorizer, which reads the actor from the context.
+  `internal/session/` owns session rows.
+- `internal/user/` owns user lookups and profile updates. `*user.User`
+  implements `authz.AuthenticatedUser`.
+- Request-scoped database access uses `NewLoaderContext(ctx, pool)` per
+  feature, applied by the router's context dependencies.
 - `internal/usersync/` contains the worker in `usersyncer/`, the Graph
   adapter in `entra/` and its own sync queries and generated package.
 - `mise/config.toml` pins tools and defines simple tasks and dependencies.
@@ -33,7 +42,7 @@ mise run check
 mise run test-integration
 ```
 
-`check` covers formatting, generated code, vet, unit tests and build without
+`check` covers formatting, generated code, Cedar validation, vet, unit tests and build without
 Docker. Run `test-integration` for changes affecting PostgreSQL, readiness,
 migrations or database tasks. It requires Docker Compose and uuidgen.
 
@@ -50,10 +59,11 @@ migrations or database tasks. It requires Docker Compose and uuidgen.
 
 ## Safety and behavior
 
-- Identify users by the Entra tenant and object IDs together. Email and
-  display name can change or be null. Never use either to grant access.
+- Sync identifies users by the Entra tenant and object IDs together. Browser
+  sign-in maps the ID token's `email` claim to exactly one synced user,
+  ignoring case, as nais/api does. Never use display name to grant access.
 - Only sync provisions users. Delete ineligible accounts after a complete
-  snapshot. Check freshness using the tenant's last successful sync.
+  snapshot. Sync freshness does not gate sign-in or sessions.
 - Keep team membership separate from repository deployment permissions.
   Namespaces represent municipalities. Never derive them from team names
   or include system namespaces in deployment access.
@@ -62,9 +72,9 @@ migrations or database tasks. It requires Docker Compose and uuidgen.
 - Keep migrations explicit and outside server startup. Local tasks must
   ignore external database URLs. Limit rollback and destructive test cleanup
   to the disposable integration project.
-- Keep liveness independent of PostgreSQL. Use only the pool ping for
-  database readiness. Bound it by two seconds
+- Keep liveness independent of PostgreSQL. Use a pool ping for
+  database readiness. Bound readiness by two seconds
   or the earlier request deadline. Propagate cancellation and close the
   shared pool after HTTP shutdown.
-- Keep credentials, connection URLs, profile data and raw database errors
-  out of logs and probe responses. Preserve TLS settings for remote connections.
+- Keep credentials, tokens, cookies, connection URLs and profile data out of
+  logs, and raw database errors out of probe responses. Preserve TLS settings for remote connections.

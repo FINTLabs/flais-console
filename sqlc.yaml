@@ -25,3 +25,11 @@ sql:
         <<: *go
         package: usersyncsql
         out: internal/usersync/usersyncsql
+
+  - <<: *domain
+    queries: internal/session/queries
+    gen:
+      go:
+        <<: *go
+        package: sessionsql
+        out: internal/session/sessionsql

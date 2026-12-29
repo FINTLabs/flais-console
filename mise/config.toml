@@ -6,6 +6,16 @@ pin = true
 go = "1.27.5"
 sqlc = "1.32.0"
 
+[tools."github:cedar-policy/cedar"]
+version = "4.16.0"
+version_prefix = "cedar-policy-cli-v"
+[tools."github:cedar-policy/cedar".platforms]
+linux-x64 = { asset_pattern = "cedar-policy-cli-x86_64-unknown-linux-gnu.tar.xz" }
+linux-arm64 = { asset_pattern = "cedar-policy-cli-aarch64-unknown-linux-gnu.tar.xz" }
+macos-x64 = { asset_pattern = "cedar-policy-cli-x86_64-apple-darwin.tar.xz" }
+macos-arm64 = { asset_pattern = "cedar-policy-cli-aarch64-apple-darwin.tar.xz" }
+windows-x64 = { asset_pattern = "cedar-policy-cli-x86_64-pc-windows-msvc.zip" }
+
 [env]
 GOTOOLCHAIN = "local"
 
@@ -35,4 +45,4 @@ run = "sqlc generate"
 
 [tasks.check]
 description = "Check formatting and generated files, vet, test and build"
-depends = ["fmt-check", "generate-check", "vet", "test", "build"]
+depends = ["policy-check", "fmt-check", "generate-check", "vet", "test", "build"]

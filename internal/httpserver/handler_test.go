@@ -12,7 +12,7 @@ import (
 )
 
 func TestProbes(t *testing.T) {
-	handler := NewHandler(nil)
+	handler := NewHandler(nil, nil)
 	for _, path := range []string{"/healthz", "/readyz"} {
 		t.Run(path, func(t *testing.T) {
 			rec := httptest.NewRecorder()
@@ -35,7 +35,7 @@ func TestProbes(t *testing.T) {
 }
 
 func TestRouteErrors(t *testing.T) {
-	handler := NewHandler(nil)
+	handler := NewHandler(nil, nil)
 	for _, tc := range []struct {
 		method string
 		path   string
@@ -61,7 +61,7 @@ func TestReadiness(t *testing.T) {
 			return errors.New("postgres://user:secret@host/db: permission denied for users")
 		}
 		return nil
-	})
+	}, nil)
 	for _, tc := range []struct {
 		path  string
 		code  int
@@ -86,7 +86,7 @@ func TestReadinessTimeout(t *testing.T) {
 			handler := NewHandler(func(ctx context.Context) error {
 				<-ctx.Done()
 				return ctx.Err()
-			})
+			}, nil)
 			start := time.Now()
 			ctx, cancel := context.WithTimeout(t.Context(), deadline)
 			defer cancel()

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func NewHandler(ready func(context.Context) error) http.Handler {
+func NewHandler(ready func(context.Context) error, app http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", probe)
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -22,6 +22,9 @@ func NewHandler(ready func(context.Context) error) http.Handler {
 		}
 		probe(w, r)
 	})
+	if app != nil {
+		mux.Handle("/", app)
+	}
 	return mux
 }
 

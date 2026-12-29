@@ -19,10 +19,14 @@ migrate up
 migrate up
 go test -tags=integration -count=1 ./internal/database -run '^TestUsers$'
 go test -tags=integration -count=1 ./internal/usersync/usersyncer
+go test -tags=integration -count=1 ./internal/auth/authn ./internal/auth/middleware -run '^(TestCallback|TestOauth2Authentication)$'
+migrate down
+go test -tags=integration -count=1 ./internal/auth/middleware -run '^TestSessionRollback$'
 migrate down
 go test -tags=integration -count=1 ./internal/database -run '^TestRollbackDeletion$'
 migrate up
 go test -tags=integration -count=1 ./internal/database -run '^TestMigrateDeletion$'
+migrate down
 migrate down
 migrate down
 go test -tags=integration -count=1 ./internal/database -run '^TestBeforeSync$'
@@ -31,3 +35,4 @@ go test -tags=integration -count=1 ./internal/database -run '^TestUnmigrated$'
 migrate up
 go test -tags=integration -count=1 ./internal/database -run '^TestUsers$'
 go test -tags=integration -count=1 ./internal/usersync/usersyncer
+go test -tags=integration -count=1 ./internal/auth/authn ./internal/auth/middleware -run '^(TestCallback|TestOauth2Authentication)$'

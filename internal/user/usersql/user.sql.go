@@ -11,6 +11,62 @@ import (
 	"github.com/google/uuid"
 )
 
+const get = `-- name: Get :one
+SELECT id, tenant_id, object_id, display_name, email, created_at, updated_at, is_admin FROM public.users
+WHERE id = $1
+`
+
+func (q *Queries) Get(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, get, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ObjectID,
+		&i.DisplayName,
+		&i.Email,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.IsAdmin,
+	)
+	return i, err
+}
+
+const getByEmail = `-- name: GetByEmail :many
+SELECT id, tenant_id, object_id, display_name, email, created_at, updated_at, is_admin FROM public.users
+WHERE lower(email) = lower($1)
+LIMIT 2
+`
+
+func (q *Queries) GetByEmail(ctx context.Context, email string) ([]User, error) {
+	rows, err := q.db.Query(ctx, getByEmail, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.ObjectID,
+			&i.DisplayName,
+			&i.Email,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.IsAdmin,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getUserByEntraIdentity = `-- name: GetUserByEntraIdentity :one
 SELECT id, tenant_id, object_id, display_name, email, created_at, updated_at, is_admin FROM public.users
 WHERE tenant_id = $1 AND object_id = $2

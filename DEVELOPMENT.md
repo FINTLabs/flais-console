@@ -15,7 +15,7 @@ mise run dev
 ```
 
 With `DATABASE_URL` unset this needs no Docker, database or cloud credentials.
-Mise pins Go, sqlc and Goose and sets `GOTOOLCHAIN=local`. CI uses
+Mise pins Go, sqlc, Goose and the Cedar CLI and sets `GOTOOLCHAIN=local`. CI uses
 `mise install --locked`. Locally, that flag also checks globally configured
 tools, which may have their own unlocked versions. Go downloads module
 dependencies on first use.
@@ -49,8 +49,8 @@ credentials out of source control.
 
 Liveness never contacts PostgreSQL. When configured, readiness pings PostgreSQL
 within two seconds or the earlier request deadline. A failed ping returns 503
-with `{"status":"unavailable"}`. A reachable database returns 200 even if
-migrations are missing or the application lacks table permissions.
+with `{"status":"unavailable"}`. Neither probe calls the identity provider
+or checks sync freshness.
 
 ## Before deployment
 
@@ -87,7 +87,8 @@ with the configuration change.
 | `mise run build` | Build the native executable in `bin/`. |
 | `mise run generate` | Generate Go from migrations and queries offline. |
 | `mise run generate-check` | Generate into a temporary directory and compare every file. |
-| `mise run check` | Check formatting and generation, vet, test and build. |
+| `mise run policy-check` | Validate Cedar in strict mode and reject a schema mismatch. |
+| `mise run check` | Check policies, formatting and generation, vet, test and build. |
 
 Only the following tasks require Docker Compose. They ignore any external
 `DATABASE_URL`. The development project `flais-console-dev` uses PostgreSQL
@@ -115,6 +116,7 @@ Each feature owns its named SQL queries and generated Go package.
 
 | Feature | Handwritten SQL | Generated Go |
 | --- | --- | --- |
+| Browser sessions | `internal/session/queries/` | `internal/session/sessionsql/` |
 | User profiles | `internal/user/queries/` | `internal/user/usersql/` |
 | User synchronization | `internal/usersync/queries/` | `internal/usersync/usersyncsql/` |
 
@@ -144,7 +146,7 @@ Create the next sequential migration from the repository root, for example
 mise exec -- goose -env=none -dir internal/database/migrations -s create add_user_preferences sql
 ```
 
-Use zero-padded sequential names such as `00004_add_user_preferences.sql`.
+Use zero-padded sequential names such as `00005_add_user_preferences.sql`.
 Fill in both Up and Down sections. Keep applied migrations intact. Update
 named queries in the affected features and run
 
@@ -158,13 +160,68 @@ Commit the migration, queries and generated Go packages
 together. If generation drifts, regenerate and inspect any obsolete files
 reported by `generate-check`. Never edit generated Go by hand.
 
-## Sign-in handoff for work order 004
+## Browser sign-in
 
-Use [synchronized users](README.md#entra-user-sync) exclusively. Verify OIDC
-`tid` and `oid` and look up the matching tenant and object UUID. Never provision
-on login or grant roles from token claims. Require a matching user and a
-fresh successful tenant snapshot on every protected request. The proposed
-maximum age is 15 minutes at the default five-minute interval. Read the
-current `is_admin` flag from the user row. Bind sessions to the local user
-UUID and cascade deletion so returning users cannot reuse old sessions.
-Keep team permissions separate.
+The authentication code follows the structure of
+[nais/api](https://github.com/nais/api/tree/main/internal/auth). Only the
+authorization layer differs: it evaluates the embedded Cedar policies.
+
+| Package | Responsibility |
+| --- | --- |
+| `internal/auth/authn/` | OIDC client and `/oauth2/login`, `/oauth2/callback` and `/oauth2/logout` handlers. |
+| `internal/auth/middleware/` | `Oauth2Authentication` loads the session cookie and attaches the actor. `RequireAuthenticatedUser` rejects requests without one. |
+| `internal/auth/authz/` | The `Actor`, `AuthenticatedUser` and `AuthMethod` types, plus the Cedar `Authorizer`. |
+| `internal/session/` | Session rows: create, get, extend and delete. |
+| `internal/user/` | Lookups by ID and email. `*user.User` implements `authz.AuthenticatedUser`. |
+
+Apply migrations through 00004 and configure [user sync](README.md#entra-user-sync).
+Sign-in never provisions users, so the signed-in person must already be synced.
+Leave all `OAUTH_*` settings unset to run without sign-in or the console API.
+Setting any of them enables sign-in, which then requires `DATABASE_URL`.
+
+```dotenv
+OAUTH_ISSUER=https://login.microsoftonline.com/<tenant-uuid>/v2.0
+OAUTH_CLIENT_ID=<web-application-uuid>
+OAUTH_CLIENT_SECRET=<secret-store-reference-resolved-at-runtime>
+OAUTH_REDIRECT_URL=https://console.example.org/oauth2/callback
+# Optional, comma-separated.
+OAUTH_ADDITIONAL_SCOPES=
+```
+
+The client requests `openid profile email` and registers the redirect URL
+exactly as configured. For Entra, use a confidential Web registration and
+make sure ID tokens include the `email` claim.
+
+### Flow
+
+1. `GET /oauth2/login` stores a random `state` in the `oauthstate` cookie and
+   an optional relative `redirect_uri` in the `redirecturi` cookie, then
+   redirects to the issuer with `prompt=select_account`.
+2. `GET /oauth2/callback` checks `state`, exchanges the code, verifies the ID
+   token and looks up the user by its `email` claim, ignoring case. If no
+   user or more than one user has that email, it redirects to
+   `/?error=unknown-user`. Otherwise it creates a session, sets the
+   `session_id` cookie and redirects to the stored path or `/`.
+3. On `/api/`, `Oauth2Authentication` reads `session_id`. It deletes an
+   expired session, extends a valid one by 30 minutes up to eight hours
+   after creation, and attaches the user as the actor.
+   `RequireAuthenticatedUser` then returns a JSON 401 if there is no actor.
+4. Handlers call `Authorizer.Check(ctx, action, resource)`. `/api/me`
+   requires `ConsoleAccess` and reports `PlatformAdmin` as `isAdmin`.
+5. `GET /oauth2/logout` deletes the session and redirects to `/`.
+
+All cookies are `Secure`, `HttpOnly` and `SameSite=Lax`.
+
+Deleting a user during sync cascades to that user's sessions. To revoke sessions
+immediately, run the following statement with the user's local UUID:
+
+```sql
+DELETE FROM public.sessions WHERE user_id = $1;
+```
+
+### Adding an authentication method
+
+Follow nais/api: add a constructor in `internal/auth/middleware/` that
+attaches an actor with its own `authz.AuthMethod`. Add a typed config block
+in `cmd/flais-console/` and append the middleware to the `/api/` chain in
+`cmd/flais-console/http.go`, before `RequireAuthenticatedUser`.

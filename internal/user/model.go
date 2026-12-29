@@ -15,6 +15,19 @@ type User struct {
 	Admin    bool
 }
 
+func (u *User) GetID() uuid.UUID { return u.ID }
+
+func (u *User) Identity() string {
+	if u.Email != nil {
+		return *u.Email
+	}
+	return u.ObjectID.String()
+}
+
+func (u *User) IsServiceAccount() bool { return false }
+
+func (u *User) IsAdmin() bool { return u.Admin }
+
 func FromSQL(row usersql.User) User {
 	return User{
 		ID: row.ID, TenantID: row.TenantID, ObjectID: row.ObjectID,

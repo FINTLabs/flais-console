@@ -1,0 +1,7 @@
+entity User { active: Bool, isAdmin: Bool };
+entity Console;
+action ConsoleAccess, PlatformAdmin appliesTo {
+    principal: User,
+    resource: Console,
+    context: {}
+};

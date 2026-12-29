@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/FINTLabs/flais-console/internal/auth/authz"
 	"github.com/FINTLabs/flais-console/internal/database"
 	"github.com/FINTLabs/flais-console/internal/httpserver"
 	"github.com/FINTLabs/flais-console/internal/usersync/usersyncer"
@@ -25,6 +26,7 @@ type config struct {
 	level  slog.Level
 	db     *pgxpool.Config
 	worker *usersyncer.Worker
+	oauth  *oAuthConfig
 }
 
 func loadConfig() (config, error) {
@@ -58,7 +60,11 @@ func loadConfig() (config, error) {
 		cfg.db = db
 	}
 	worker, err := loadSync(cfg.db != nil)
+	if err != nil {
+		return cfg, err
+	}
 	cfg.worker = worker
+	cfg.oauth, err = loadOAuth(cfg.db != nil)
 	return cfg, err
 }
 
@@ -79,6 +85,7 @@ func run(cfg config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	var app http.Handler
 	var ready func(context.Context) error
 	if cfg.db == nil {
 		slog.Info("persistence disabled")
@@ -89,6 +96,17 @@ func run(cfg config) error {
 		}
 		defer pool.Close()
 		ready = pool.Ping
+		if cfg.oauth != nil {
+			authorizer, err := authz.New()
+			if err != nil {
+				return err
+			}
+			authHandler, err := setupAuthHandler(ctx, *cfg.oauth, slog.Default().With("subsystem", "auth"))
+			if err != nil {
+				return err
+			}
+			app = newConsoleRouter(authHandler, authorizer, contextDependencies(pool))
+		}
 		if cfg.worker != nil {
 			stopWorker := startSync(ctx, *cfg.worker, pool)
 			defer stopWorker()
@@ -100,7 +118,7 @@ func run(cfg config) error {
 		return fmt.Errorf("listen on HTTP_ADDR %q: %w", cfg.addr, err)
 	}
 	server := &http.Server{
-		Handler:           httpserver.NewHandler(ready),
+		Handler:           httpserver.NewHandler(ready, app),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,

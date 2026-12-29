@@ -8,6 +8,7 @@ import (
 )
 
 func disableSync(t *testing.T) {
+	disableOAuth(t)
 	t.Helper()
 	for _, key := range []string{"USERSYNC_ENABLED", "USERSYNC_INTERVAL"} {
 		t.Setenv(key, "")

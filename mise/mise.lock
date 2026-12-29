@@ -37,6 +37,81 @@ checksum_source = "mise-versions"
 url = "https://github.com/pressly/goose/releases/download/v3.30.2/goose_windows_x86_64.exe"
 url_api = "https://api.github.com/repos/pressly/goose/releases/assets/792805470"
 
+[[tools."github:cedar-policy/cedar"]]
+version = "4.16.0"
+backend = "github:cedar-policy/cedar"
+specifiers = ["4.16.0"]
+
+[tools."github:cedar-policy/cedar".options]
+asset_pattern = "cedar-policy-cli-aarch64-unknown-linux-gnu.tar.xz"
+version_prefix = "cedar-policy-cli-v"
+
+[tools."github:cedar-policy/cedar"."platforms.linux-arm64"]
+checksum = "sha256:1ee08a42b4be681650f6395175e235e9745e76cec33f3a99aa7b84edfdac0b83"
+checksum_source = "mise-versions"
+url = "https://github.com/cedar-policy/cedar/releases/download/cedar-policy-cli-v4.16.0/cedar-policy-cli-aarch64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/cedar-policy/cedar/releases/assets/892034336"
+
+[[tools."github:cedar-policy/cedar"]]
+version = "4.16.0"
+backend = "github:cedar-policy/cedar"
+specifiers = ["4.16.0"]
+
+[tools."github:cedar-policy/cedar".options]
+asset_pattern = "cedar-policy-cli-x86_64-unknown-linux-gnu.tar.xz"
+version_prefix = "cedar-policy-cli-v"
+
+[tools."github:cedar-policy/cedar"."platforms.linux-x64"]
+checksum = "sha256:2b059030fabe8c1580121fe112d5cef5751a4e46f78814fa24cebfd8b5250c59"
+checksum_source = "mise-versions"
+url = "https://github.com/cedar-policy/cedar/releases/download/cedar-policy-cli-v4.16.0/cedar-policy-cli-x86_64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/cedar-policy/cedar/releases/assets/892034454"
+
+[[tools."github:cedar-policy/cedar"]]
+version = "4.16.0"
+backend = "github:cedar-policy/cedar"
+specifiers = ["4.16.0"]
+
+[tools."github:cedar-policy/cedar".options]
+asset_pattern = "cedar-policy-cli-aarch64-apple-darwin.tar.xz"
+version_prefix = "cedar-policy-cli-v"
+
+[tools."github:cedar-policy/cedar"."platforms.macos-arm64"]
+checksum = "sha256:737df97741cffecf6cdddca993ce1bd05eec270fad6d98ec19501b88ac531fd8"
+checksum_source = "mise-versions"
+url = "https://github.com/cedar-policy/cedar/releases/download/cedar-policy-cli-v4.16.0/cedar-policy-cli-aarch64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/cedar-policy/cedar/releases/assets/892034345"
+
+[[tools."github:cedar-policy/cedar"]]
+version = "4.16.0"
+backend = "github:cedar-policy/cedar"
+specifiers = ["4.16.0"]
+
+[tools."github:cedar-policy/cedar".options]
+asset_pattern = "cedar-policy-cli-x86_64-apple-darwin.tar.xz"
+version_prefix = "cedar-policy-cli-v"
+
+[tools."github:cedar-policy/cedar"."platforms.macos-x64"]
+checksum = "sha256:5ebcb4e371973ae16e86294bb49b396753a80b4961c3295381500ad9ea100045"
+checksum_source = "mise-versions"
+url = "https://github.com/cedar-policy/cedar/releases/download/cedar-policy-cli-v4.16.0/cedar-policy-cli-x86_64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/cedar-policy/cedar/releases/assets/892034399"
+
+[[tools."github:cedar-policy/cedar"]]
+version = "4.16.0"
+backend = "github:cedar-policy/cedar"
+specifiers = ["4.16.0"]
+
+[tools."github:cedar-policy/cedar".options]
+asset_pattern = "cedar-policy-cli-x86_64-pc-windows-msvc.zip"
+version_prefix = "cedar-policy-cli-v"
+
+[tools."github:cedar-policy/cedar"."platforms.windows-x64"]
+checksum = "sha256:a955734410ec1a9202af8940ebdd16a83749d913fe8d68d05a24414163763223"
+checksum_source = "mise-versions"
+url = "https://github.com/cedar-policy/cedar/releases/download/cedar-policy-cli-v4.16.0/cedar-policy-cli-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/cedar-policy/cedar/releases/assets/892034407"
+
 [[tools.go]]
 version = "1.27.5"
 backend = "core:go"

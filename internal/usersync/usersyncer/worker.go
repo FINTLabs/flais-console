@@ -37,7 +37,7 @@ type Worker struct {
 
 func (w Worker) Run(ctx context.Context) {
 	for ctx.Err() == nil {
-		w.sync(ctx)
+		w.SyncOnce(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -50,7 +50,8 @@ type counts struct {
 	created, changed, deleted, roles, excluded, before, after int
 }
 
-func (w Worker) sync(parent context.Context) {
+// SyncOnce reconciles the tenant if its last successful snapshot is due for refresh.
+func (w Worker) SyncOnce(parent context.Context) {
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(parent, 4*time.Minute)
 	defer cancel()
