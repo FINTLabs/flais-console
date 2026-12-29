@@ -2,7 +2,7 @@
 // versions:
 //   sqlc v1.32.0
 
-package dbgen
+package usersql
 
 import (
 	"context"

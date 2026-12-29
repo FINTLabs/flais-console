@@ -18,7 +18,16 @@ go test -tags=integration -count=1 ./internal/database -run '^TestUnmigrated$'
 migrate up
 migrate up
 go test -tags=integration -count=1 ./internal/database -run '^TestUsers$'
+go test -tags=integration -count=1 ./internal/usersync/usersyncer
+migrate down
+go test -tags=integration -count=1 ./internal/database -run '^TestRollbackDeletion$'
+migrate up
+go test -tags=integration -count=1 ./internal/database -run '^TestMigrateDeletion$'
+migrate down
+migrate down
+go test -tags=integration -count=1 ./internal/database -run '^TestBeforeSync$'
 migrate down
 go test -tags=integration -count=1 ./internal/database -run '^TestUnmigrated$'
 migrate up
 go test -tags=integration -count=1 ./internal/database -run '^TestUsers$'
+go test -tags=integration -count=1 ./internal/usersync/usersyncer

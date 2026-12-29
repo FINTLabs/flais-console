@@ -22,5 +22,5 @@ connect() {
 }
 
 migrate() {
-    GOOSE_DRIVER=postgres GOOSE_DBSTRING="$local_url" goose -env=none -dir db/migrations "$1"
+    GOOSE_DRIVER=postgres GOOSE_DBSTRING="$local_url" goose -env=none -dir internal/database/migrations "$1"
 }
