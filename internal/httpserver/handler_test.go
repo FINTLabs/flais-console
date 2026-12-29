@@ -58,7 +58,7 @@ func TestReadiness(t *testing.T) {
 	handler := NewHandler(func(context.Context) error {
 		calls++
 		if calls == 1 {
-			return errors.New("postgres://user:secret@host/db: SELECT id FROM users")
+			return errors.New("postgres://user:secret@host/db: permission denied for users")
 		}
 		return nil
 	})

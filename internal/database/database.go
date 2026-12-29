@@ -1,7 +1,6 @@
 package database
 
 import (
-	"context"
 	"errors"
 	"net/url"
 	"time"
@@ -22,11 +21,4 @@ func ParseConfig(raw string) (*pgxpool.Config, error) {
 	cfg.MaxConns = 5
 	cfg.ConnConfig.ConnectTimeout = 2 * time.Second
 	return cfg, nil
-}
-
-func Readiness(pool *pgxpool.Pool) func(context.Context) error {
-	return func(ctx context.Context) error {
-		_, err := pool.Exec(ctx, "SELECT id FROM public.users LIMIT 0")
-		return err
-	}
 }

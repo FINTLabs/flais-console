@@ -7,7 +7,18 @@ import (
 	"time"
 )
 
+func disableSync(t *testing.T) {
+	t.Helper()
+	for _, key := range []string{"USERSYNC_ENABLED", "USERSYNC_INTERVAL"} {
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestLoadConfig(t *testing.T) {
+	disableSync(t)
 	disableDatabase(t)
 	for _, tc := range []struct {
 		name, addr, level string
@@ -28,6 +39,7 @@ func TestLoadConfig(t *testing.T) {
 }
 
 func TestInvalidConfig(t *testing.T) {
+	disableSync(t)
 	disableDatabase(t)
 	for _, tc := range []struct{ addr, level string }{
 		{"localhost:8080", "invalid"},
@@ -52,6 +64,7 @@ func disableDatabase(t *testing.T) {
 }
 
 func TestDatabaseConfig(t *testing.T) {
+	disableSync(t)
 	t.Setenv("HTTP_ADDR", "")
 	t.Setenv("LOG_LEVEL", "")
 	for _, raw := range []string{"", "not a url", "https://host/db", "postgres://user:secret@host:bad/db", "postgres:///db", "postgres://host/db?sslmode=bad"} {
@@ -67,5 +80,43 @@ func TestDatabaseConfig(t *testing.T) {
 	}
 	if cfg.db == nil || cfg.db.MaxConns != 5 || cfg.db.ConnConfig.ConnectTimeout != 2*time.Second || cfg.db.ConnConfig.TLSConfig == nil {
 		t.Fatal("unexpected database configuration")
+	}
+}
+
+func TestSyncConfig(t *testing.T) {
+	disableSync(t)
+	t.Setenv("USERSYNC_ENABLED", "false")
+	t.Setenv("AZURE_FEDERATED_TOKEN_FILE", "")
+	if w, err := loadSync(false); w != nil || err != nil {
+		t.Fatal("disabled worker")
+	}
+	t.Setenv("USERSYNC_ENABLED", "true")
+	if _, err := loadSync(false); err == nil {
+		t.Fatal("missing database")
+	}
+	path := t.TempDir() + "/token"
+	if err := os.WriteFile(path, []byte("fake"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const dev = "aa000000-0000-0000-0000-000000000001"
+	t.Setenv("USERSYNC_DEVELOPERS_GROUP_ID", dev)
+	t.Setenv("USERSYNC_ADMINISTRATORS_GROUP_ID", "aa000000-0000-0000-0000-000000000002")
+	t.Setenv("AZURE_TENANT_ID", "aa000000-0000-0000-0000-000000000003")
+	t.Setenv("AZURE_CLIENT_ID", "aa000000-0000-0000-0000-000000000004")
+	t.Setenv("AZURE_FEDERATED_TOKEN_FILE", path)
+	if w, err := loadSync(true); err != nil || w.Interval != 5*time.Minute {
+		t.Fatal("default interval", err)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"USERSYNC_ENABLED", "invalid"}, {"USERSYNC_INTERVAL", "0s"}, {"USERSYNC_INTERVAL", "-1s"}, {"USERSYNC_INTERVAL", "junk"},
+		{"AZURE_CLIENT_ID", ""}, {"AZURE_TENANT_ID", "bad"}, {"USERSYNC_ADMINISTRATORS_GROUP_ID", dev},
+		{"USERSYNC_DEVELOPERS_GROUP_ID", "00000000-0000-0000-0000-000000000000"}, {"AZURE_FEDERATED_TOKEN_FILE", path + "missing"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			if _, err := loadSync(true); err == nil {
+				t.Fatal("accepted malformed config")
+			}
+		})
 	}
 }

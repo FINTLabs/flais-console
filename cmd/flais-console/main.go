@@ -16,13 +16,15 @@ import (
 
 	"github.com/FINTLabs/flais-console/internal/database"
 	"github.com/FINTLabs/flais-console/internal/httpserver"
+	"github.com/FINTLabs/flais-console/internal/usersync/usersyncer"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type config struct {
-	addr  string
-	level slog.Level
-	db    *pgxpool.Config
+	addr   string
+	level  slog.Level
+	db     *pgxpool.Config
+	worker *usersyncer.Worker
 }
 
 func loadConfig() (config, error) {
@@ -55,7 +57,9 @@ func loadConfig() (config, error) {
 		}
 		cfg.db = db
 	}
-	return cfg, nil
+	worker, err := loadSync(cfg.db != nil)
+	cfg.worker = worker
+	return cfg, err
 }
 
 func main() {
@@ -84,7 +88,11 @@ func run(cfg config) error {
 			return errors.New("could not initialize database pool")
 		}
 		defer pool.Close()
-		ready = database.Readiness(pool)
+		ready = pool.Ping
+		if cfg.worker != nil {
+			stopWorker := startSync(ctx, *cfg.worker, pool)
+			defer stopWorker()
+		}
 	}
 
 	listener, err := net.Listen("tcp", cfg.addr)
