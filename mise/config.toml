@@ -1,0 +1,38 @@
+[settings]
+pin = true
+
+[tools]
+"aqua:pressly/goose" = "3.30.2"
+go = "1.27.5"
+sqlc = "1.32.0"
+
+[env]
+GOTOOLCHAIN = "local"
+
+[tasks.dev]
+description = "Run the HTTP server"
+run = "go run ./cmd/flais-console"
+
+[tasks.fmt]
+description = "Format Go source files"
+run = "gofmt -w ."
+
+[tasks.vet]
+description = "Vet all Go packages"
+run = "go vet ./..."
+
+[tasks.test]
+description = "Run unit tests"
+run = "go test ./..."
+
+[tasks.build]
+description = "Build the console binary in bin/"
+run = "go build -o bin/ ./cmd/flais-console"
+
+[tasks.generate]
+description = "Generate Go code from SQL"
+run = "sqlc generate"
+
+[tasks.check]
+description = "Check formatting and generated files, vet, test and build"
+depends = ["fmt-check", "generate-check", "vet", "test", "build"]
