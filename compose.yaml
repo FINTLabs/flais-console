@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17.9
+    environment:
+      POSTGRES_USER: console
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: console
+    ports:
+      - "127.0.0.1:${CONSOLE_PORT:-55432}:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "console", "-d", "console"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  data:
