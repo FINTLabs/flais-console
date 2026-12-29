@@ -8,10 +8,15 @@ Put contributor workflows, configuration and troubleshooting in `DEVELOPMENT.md`
 
 - `cmd/flais-console/` handles configuration, logging, startup and shutdown.
 - `internal/httpserver/` contains HTTP handlers and their tests.
-- `internal/database/` configures pgxpool and checks database readiness.
-- `db/migrations/` is the schema source for Goose and sqlc. Named queries
-  live in `db/queries/`. Generate `internal/database/dbgen/` with sqlc using
-  `sqlc.yaml`. Use the generated methods directly.
+- `internal/database/` configures pgxpool.
+- `internal/database/migrations/` is the shared schema for Goose and sqlc.
+- Each feature owns its SQL. Put named queries in
+  `internal/<feature>/queries/` and configure `sqlc.yaml` to generate
+  `internal/<feature>/<feature>sql/`. Use generated methods directly.
+  Keep test-only SQL in the relevant package's `testdata/` directory.
+- `internal/user/` owns user lookups and profile updates.
+- `internal/usersync/` contains the worker in `usersyncer/`, the Graph
+  adapter in `entra/` and its own sync queries and generated package.
 - `mise/config.toml` pins tools and defines simple tasks and dependencies.
   Put larger tasks in executable shell scripts under `mise/tasks/`.
   Keep local database tasks under `mise/tasks/dev/` and shared functions
@@ -47,6 +52,8 @@ migrations or database tasks. It requires Docker Compose and uuidgen.
 
 - Identify users by the Entra tenant and object IDs together. Email and
   display name can change or be null. Never use either to grant access.
+- Only sync provisions users. Delete ineligible accounts after a complete
+  snapshot. Check freshness using the tenant's last successful sync.
 - Keep team membership separate from repository deployment permissions.
   Namespaces represent municipalities. Never derive them from team names
   or include system namespaces in deployment access.
@@ -55,7 +62,8 @@ migrations or database tasks. It requires Docker Compose and uuidgen.
 - Keep migrations explicit and outside server startup. Local tasks must
   ignore external database URLs. Limit rollback and destructive test cleanup
   to the disposable integration project.
-- Keep liveness independent of PostgreSQL. Bound readiness by two seconds
+- Keep liveness independent of PostgreSQL. Use only the pool ping for
+  database readiness. Bound it by two seconds
   or the earlier request deadline. Propagate cancellation and close the
   shared pool after HTTP shutdown.
 - Keep credentials, connection URLs, profile data and raw database errors
