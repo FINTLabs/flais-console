@@ -1,11 +1,27 @@
 package httpserver
 
-import "net/http"
+import (
+	"context"
+	"net/http"
+	"time"
+)
 
-func NewHandler() http.Handler {
+func NewHandler(ready func(context.Context) error) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", probe)
-	mux.HandleFunc("GET /readyz", probe)
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		if ready != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			defer cancel()
+			if err := ready(ctx); err != nil || ctx.Err() != nil {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				w.Write([]byte(`{"status":"unavailable"}`))
+				return
+			}
+		}
+		probe(w, r)
+	})
 	return mux
 }
 

@@ -14,12 +14,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/FINTLabs/flais-console/internal/database"
 	"github.com/FINTLabs/flais-console/internal/httpserver"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type config struct {
 	addr  string
 	level slog.Level
+	db    *pgxpool.Config
 }
 
 func loadConfig() (config, error) {
@@ -45,6 +48,13 @@ func loadConfig() (config, error) {
 	default:
 		return cfg, errors.New("invalid LOG_LEVEL: expected debug, info, warn or error")
 	}
+	if raw, ok := os.LookupEnv("DATABASE_URL"); ok {
+		db, err := database.ParseConfig(raw)
+		if err != nil {
+			return cfg, err
+		}
+		cfg.db = db
+	}
 	return cfg, nil
 }
 
@@ -53,7 +63,7 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.level}))
 	slog.SetDefault(logger)
 	if err == nil {
-		err = run(cfg.addr)
+		err = run(cfg)
 	}
 	if err != nil {
 		slog.Error("server failed", "error", err)
@@ -61,16 +71,28 @@ func main() {
 	}
 }
 
-func run(addr string) error {
+func run(cfg config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	listener, err := net.Listen("tcp", addr)
+	var ready func(context.Context) error
+	if cfg.db == nil {
+		slog.Info("persistence disabled")
+	} else {
+		pool, err := pgxpool.NewWithConfig(ctx, cfg.db)
+		if err != nil {
+			return errors.New("could not initialize database pool")
+		}
+		defer pool.Close()
+		ready = database.Readiness(pool)
+	}
+
+	listener, err := net.Listen("tcp", cfg.addr)
 	if err != nil {
-		return fmt.Errorf("listen on HTTP_ADDR %q: %w", addr, err)
+		return fmt.Errorf("listen on HTTP_ADDR %q: %w", cfg.addr, err)
 	}
 	server := &http.Server{
-		Handler:           httpserver.NewHandler(),
+		Handler:           httpserver.NewHandler(ready),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,

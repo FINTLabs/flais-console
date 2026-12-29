@@ -1,14 +1,18 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 func TestProbes(t *testing.T) {
-	handler := NewHandler()
+	handler := NewHandler(nil)
 	for _, path := range []string{"/healthz", "/readyz"} {
 		t.Run(path, func(t *testing.T) {
 			rec := httptest.NewRecorder()
@@ -31,7 +35,7 @@ func TestProbes(t *testing.T) {
 }
 
 func TestRouteErrors(t *testing.T) {
-	handler := NewHandler()
+	handler := NewHandler(nil)
 	for _, tc := range []struct {
 		method string
 		path   string
@@ -46,5 +50,51 @@ func TestRouteErrors(t *testing.T) {
 		if rec.Code != tc.want {
 			t.Errorf("%s %s returned %d, want %d", tc.method, tc.path, rec.Code, tc.want)
 		}
+	}
+}
+
+func TestReadiness(t *testing.T) {
+	calls := 0
+	handler := NewHandler(func(context.Context) error {
+		calls++
+		if calls == 1 {
+			return errors.New("postgres://user:secret@host/db: SELECT id FROM users")
+		}
+		return nil
+	})
+	for _, tc := range []struct {
+		path  string
+		code  int
+		body  string
+		calls int
+	}{
+		{"/healthz", 200, `{"status":"ok"}`, 0},
+		{"/readyz", 503, `{"status":"unavailable"}`, 1},
+		{"/readyz", 200, `{"status":"ok"}`, 2},
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest("GET", tc.path, nil))
+		if rec.Code != tc.code || rec.Body.String() != tc.body || rec.Header().Get("Content-Type") != "application/json" || calls != tc.calls {
+			t.Errorf("%s: status %d, body %q, calls %d", tc.path, rec.Code, rec.Body, calls)
+		}
+	}
+}
+
+func TestReadinessTimeout(t *testing.T) {
+	for _, deadline := range []time.Duration{time.Second, 5 * time.Second} {
+		synctest.Test(t, func(t *testing.T) {
+			handler := NewHandler(func(ctx context.Context) error {
+				<-ctx.Done()
+				return ctx.Err()
+			})
+			start := time.Now()
+			ctx, cancel := context.WithTimeout(t.Context(), deadline)
+			defer cancel()
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, "GET", "/readyz", nil))
+			if rec.Code != 503 || time.Since(start) != min(deadline, 2*time.Second) {
+				t.Errorf("got %d after %v", rec.Code, time.Since(start))
+			}
+		})
 	}
 }
